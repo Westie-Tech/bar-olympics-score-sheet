@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Bar Olympics Score Sheet</title>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#e8efe9; --board:#173f2c; --board2:#0f2f20; --card:#ffffff;
+    --ink:#17251c; --muted:#5d6f63; --line:#cfdcd2; --field:#f2f6f2;
+    --amber:#e8a317; --amber-ink:#3a2700; --chalk:#f4f7ef; --chalk-dim:#b9cec0;
+    --gold:#f2c230; --silver:#c9d1d6; --bronze:#d08a4e; --danger:#b3382e;
+    --shadow:0 10px 28px rgba(15,47,32,.16);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c1a12; --board:#143826; --board2:#0a2417; --card:#16241b;
+      --ink:#eef4ec; --muted:#a7bbae; --line:#2b4234; --field:#0f1e15;
+      --shadow:0 10px 28px rgba(0,0,0,.45);
+    }
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button, input { font: inherit; }
+  button { min-height:48px; cursor:pointer; }
+  .wrap{ max-width:1060px; margin:0 auto; padding:0 14px 44px; }
+
+  /* ---------- header board ---------- */
+  header{
+    background:linear-gradient(160deg, var(--board), var(--board2));
+    color:var(--chalk); border-radius:0 0 22px 22px;
+    padding:26px 20px 22px; margin:0 -14px 18px;
+    box-shadow:var(--shadow);
+  }
+  header h1{
+    margin:0; font-size:clamp(30px,7vw,46px); line-height:1.02;
+    letter-spacing:.01em; font-weight:850; text-transform:uppercase;
+  }
+  header h1 .amber{ color:var(--amber); }
+  header p{ margin:10px 0 0; color:var(--chalk-dim); font-size:15px; line-height:1.45; max-width:560px; }
+  .acts{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .act{
+    display:flex; align-items:center; gap:7px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18);
+    border-radius:999px; padding:4px 6px 4px 12px;
+  }
+  .act span{ font-size:17px; line-height:1; }
+  .act input{
+    background:transparent; border:0; border-bottom:1px dashed rgba(255,255,255,.45);
+    color:var(--chalk); font-weight:700; font-size:15px; width:104px;
+    min-height:38px; padding:2px 2px; border-radius:0;
+  }
+  .act input:focus{ outline:2px solid var(--amber); outline-offset:2px; border-radius:4px; }
+
+  /* ---------- send panel ---------- */
+  .send{
+    background:var(--card); border:2px solid var(--amber); border-radius:18px;
+    padding:18px; box-shadow:var(--shadow); margin-bottom:18px;
+  }
+  .send h2{ margin:0 0 6px; font-size:20px; }
+  .send p{ margin:0 0 14px; color:var(--muted); font-size:14.5px; line-height:1.5; }
+  .send ol{ margin:0 0 16px; padding-left:22px; color:var(--ink); font-size:14.5px; line-height:1.65; }
+  .send .row{ display:flex; flex-wrap:wrap; gap:10px; }
+  .btn-download{
+    flex:1 1 240px; background:var(--amber); color:var(--amber-ink); border:0;
+    border-radius:14px; font-size:17px; font-weight:850; padding:14px 18px;
+  }
+  .btn-download:active{ transform:translateY(1px); }
+  .btn-copy{
+    flex:1 1 200px; background:transparent; color:var(--ink);
+    border:2px solid var(--line); border-radius:14px; font-size:15.5px; font-weight:750; padding:12px 16px;
+  }
+  .send .note{ margin:12px 0 0; font-size:13px; }
+  #sendStatus{ margin:10px 0 0; font-size:14px; font-weight:700; color:var(--board); min-height:0; }
+  @media (prefers-color-scheme: dark){ #sendStatus{ color:var(--gold); } }
+
+  /* ---------- podium ---------- */
+  .podium{ display:grid; grid-template-columns:1fr 1.15fr 1fr; gap:10px; align-items:end; margin-bottom:18px; }
+  .pod{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:14px 8px 12px; text-align:center; box-shadow:var(--shadow); min-width:0;
+  }
+  .pod .medal{ font-size:28px; line-height:1.1; }
+  .pod .who{ font-weight:800; font-size:15px; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pod .pts{ color:var(--muted); font-size:13px; margin-top:2px; }
+  .pod.first{ padding-top:22px; border:2px solid var(--gold); }
+  .pod.first .medal{ font-size:36px; }
+  .pod.first .who{ font-size:17px; }
+
+  /* ---------- players ---------- */
+  .players{ display:grid; grid-template-columns:1fr; gap:12px; }
+  @media (min-width:760px){ .players{ grid-template-columns:1fr 1fr; } }
+  .player{
+    background:var(--card); border:1px solid var(--line); border-radius:18px;
+    padding:14px; box-shadow:var(--shadow);
+  }
+  .player.leader{ border:2px solid var(--gold); }
+  .p-head{ display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .rank{
+    flex:0 0 auto; width:44px; height:44px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--field); border:1px solid var(--line);
+    font-weight:850; font-size:16px;
+  }
+  .rank.r1{ background:var(--gold); border-color:var(--gold); color:#3a2b00; }
+  .rank.r2{ background:var(--silver); border-color:var(--silver); color:#26313a; }
+  .rank.r3{ background:var(--bronze); border-color:var(--bronze); color:#331c05; }
+  .name-wrap{ flex:1 1 auto; min-width:0; }
+  .name-wrap label{ display:block; font-size:11px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:2px; }
+  .name{
+    width:100%; min-height:46px; font-size:18px; font-weight:800; color:var(--ink);
+    background:var(--field); border:1.5px dashed var(--muted); border-radius:10px;
+    padding:8px 10px;
+  }
+  .name:focus{ outline:2px solid var(--amber); outline-offset:1px; border-style:solid; background:var(--card); }
+  .total{ flex:0 0 auto; text-align:center; min-width:58px; }
+  .total b{ display:block; font-size:26px; line-height:1; }
+  .total span{ font-size:11px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .scores{ display:grid; grid-template-columns:repeat(5,1fr); gap:7px; }
+  .score label{
+    display:block; font-size:11px; font-weight:750; color:var(--muted);
+    text-align:center; margin-bottom:4px; line-height:1.2; min-height:26px;
+    overflow-wrap:anywhere;
+  }
+  .score input{
+    width:100%; min-height:52px; text-align:center; font-size:19px; font-weight:800;
+    color:var(--ink); background:var(--field); border:1.5px solid var(--line);
+    border-radius:12px; padding:6px 2px;
+  }
+  .score input:focus{ outline:2px solid var(--amber); outline-offset:1px; background:var(--card); }
+  .half-btn{
+    width:100%; min-height:38px; margin-top:6px; padding:4px 2px;
+    border:1.5px solid var(--line); border-radius:10px;
+    background:var(--card); color:var(--muted); font-size:14px; font-weight:800;
+  }
+  .half-btn:active{ background:var(--amber); color:var(--amber-ink); border-color:var(--amber); }
+
+  /* ---------- footer controls ---------- */
+  .controls{ display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+  .controls button{
+    flex:1 1 180px; border-radius:14px; border:2px solid var(--line);
+    background:var(--card); color:var(--ink); font-weight:750; font-size:15px; padding:12px;
+  }
+  .controls button.armed{ border-color:var(--danger); color:var(--danger); }
+  footer{ margin-top:18px; color:var(--muted); font-size:13px; line-height:1.55; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Bar <span class="amber">Olympics</span></h1>
+    <p>10 players, 5 events. Tap a dashed name box to type a real name, enter each score — half points count too, so type 2.5 or tap +½ under a score — and totals, rankings and medals update as you go.</p>
+    <div class="acts" id="acts" aria-label="Activities — tap to rename"></div>
+  </header>
+
+  <section class="send" aria-labelledby="sendTitle">
+    <h2 id="sendTitle">📲 Send this to someone else&rsquo;s phone</h2>
+    <p>No share link and no Muse account needed. Download the score sheet as one file, then send that file like a photo.</p>
+    <ol>
+      <li>Tap <strong>Download score sheet file</strong> below.</li>
+      <li>Send the downloaded file by WhatsApp, email, AirDrop or Messages.</li>
+      <li>They tap the file and it opens in their phone&rsquo;s browser — names and scores stay editable.</li>
+    </ol>
+    <div class="row">
+      <button type="button" class="btn-download" id="downloadBtn">⬇️ Download score sheet file</button>
+      <button type="button" class="btn-copy" id="copyBtn">Copy scores as text</button>
+    </div>
+    <p class="note">Tip: fill in the names and scores first — the downloaded file carries whatever is on screen when you tap Download. Each phone then keeps its own copy, so scores don&rsquo;t sync between phones.</p>
+    <p id="sendStatus" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="podium" id="podium" aria-label="Current top three"></section>
+
+  <main class="players" id="players"></main>
+
+  <div class="controls">
+    <button type="button" id="resetScores">Reset all scores</button>
+    <button type="button" id="resetNames">Reset names to Player 1–10</button>
+  </div>
+
+  <footer>Highest total wins. Tied players share a rank.<br />Works offline once downloaded — just reopen the file.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var ICONS = ["🎯","⛳","🏌️","🎱","🪓"];
+  var DEFAULT_ACTS = ["Darts","Chipping","Putting","Pool","Axe throw"];
+  /* Names/scores transferred from the Muse app (darts, chipping, putting, pool, axe throw) */
+  var STARTING_PLAYERS = [
+    { name:"Garty", scores:[9, 9, 3.5, 1.5, 8] },
+    { name:"KEETS", scores:[1, 3, 6, 3.5, 4] },
+    { name:"Ross",  scores:[10, 7, 1.5, 8.5, 9] },
+    { name:"Foss",  scores:[8, 8, 3.5, 10, 6] },
+    { name:"Andy",  scores:[5, 2, 7.5, 3.5, 1.5] },
+    { name:"Dj",    scores:[7, 6, 7.5, 6.5, 5] },
+    { name:"Dica",  scores:[2, 5, 5, 6.5, 10] },
+    { name:"Chris", scores:[3, 1, 1.5, 1.5, 1.5] },
+    { name:"Davy",  scores:[4, 4, 9.5, 8.5, 3] },
+    { name:"Beanz", scores:[6, 10, 9.5, 5, 7] }
+  ];
+  var PLAYERS = 10, EVENTS = 5;
+
+  var actsEl = document.getElementById("acts");
+  var playersEl = document.getElementById("players");
+  var podiumEl = document.getElementById("podium");
+  var statusEl = document.getElementById("sendStatus");
+
+  /* Build activity name fields */
+  var actInputs = [];
+  for (var a = 0; a < EVENTS; a++) {
+    var wrap = document.createElement("div");
+    wrap.className = "act";
+    var icon = document.createElement("span");
+    icon.textContent = ICONS[a];
+    icon.setAttribute("aria-hidden","true");
+    var inp = document.createElement("input");
+    inp.type = "text";
+    inp.value = DEFAULT_ACTS[a];
+    inp.maxLength = 18;
+    inp.setAttribute("aria-label", "Activity " + (a+1) + " name");
+    inp.addEventListener("input", syncLabels);
+    wrap.appendChild(icon);
+    wrap.appendChild(inp);
+    actsEl.appendChild(wrap);
+    actInputs.push(inp);
+  }
+
+  /* Build player cards */
+  var cards = [];
+  for (var p = 0; p < PLAYERS; p++) {
+    var card = document.createElement("section");
+    card.className = "player";
+
+    var head = document.createElement("div");
+    head.className = "p-head";
+
+    var rank = document.createElement("div");
+    rank.className = "rank";
+    rank.textContent = "–";
+
+    var nameWrap = document.createElement("div");
+    nameWrap.className = "name-wrap";
+    var lab = document.createElement("label");
+    lab.textContent = "✏️ Tap to change name";
+    var name = document.createElement("input");
+    name.type = "text";
+    name.className = "name";
+    name.value = STARTING_PLAYERS[p].name;
+    name.maxLength = 24;
+    name.autocomplete = "off";
+    name.setAttribute("aria-label", "Player " + (p+1) + " name");
+    lab.htmlFor = name.id = "name-" + p;
+    name.addEventListener("focus", function(){ this.select(); });
+    name.addEventListener("input", update);
+    nameWrap.appendChild(lab);
+    nameWrap.appendChild(name);
+
+    var total = document.createElement("div");
+    total.className = "total";
+    var totalNum = document.createElement("b");
+    totalNum.textContent = "0";
+    var totalLab = document.createElement("span");
+    totalLab.textContent = "Total";
+    total.appendChild(totalNum);
+    total.appendChild(totalLab);
+
+    head.appendChild(rank);
+    head.appendChild(nameWrap);
+    head.appendChild(total);
+    card.appendChild(head);
+
+    var scores = document.createElement("div");
+    scores.className = "scores";
+    var scoreInputs = [], scoreLabels = [], halfBtns = [];
+    for (var s = 0; s < EVENTS; s++) {
+      var cell = document.createElement("div");
+      cell.className = "score";
+      var sl = document.createElement("label");
+      sl.textContent = ICONS[s] + " " + DEFAULT_ACTS[s];
+      var si = document.createElement("input");
+      si.type = "number";
+      si.inputMode = "decimal";
+      si.step = "0.5";
+      si.min = "0";
+      si.placeholder = "0";
+      si.value = STARTING_PLAYERS[p].scores[s];
+      si.setAttribute("aria-label", "Player " + (p+1) + " " + DEFAULT_ACTS[s] + " score");
+      sl.htmlFor = si.id = "score-" + p + "-" + s;
+      si.addEventListener("focus", function(){ this.select(); });
+      si.addEventListener("input", update);
+      var half = document.createElement("button");
+      half.type = "button";
+      half.className = "half-btn";
+      half.textContent = "+½";
+      half.setAttribute("aria-label", "Add half a point to Player " + (p+1) + " " + DEFAULT_ACTS[s] + " score");
+      (function(input){
+        half.addEventListener("click", function(){
+          var n = parseFloat(input.value);
+          input.value = fmt((isNaN(n) ? 0 : n) + 0.5);
+          update();
+        });
+      })(si);
+      cell.appendChild(sl);
+      cell.appendChild(si);
+      cell.appendChild(half);
+      halfBtns.push(half);
+      scores.appendChild(cell);
+      scoreInputs.push(si);
+      scoreLabels.push(sl);
+    }
+    card.appendChild(scores);
+    playersEl.appendChild(card);
+    cards.push({ card:card, rank:rank, name:name, totalNum:totalNum, scores:scoreInputs, labels:scoreLabels, halfBtns:halfBtns, total:0, place:0 });
+  }
+
+  function actName(i){
+    var v = actInputs[i].value.trim();
+    return v || DEFAULT_ACTS[i];
+  }
+  function syncLabels(){
+    cards.forEach(function(c, pi){
+      c.labels.forEach(function(l, i){
+        l.textContent = ICONS[i] + " " + actName(i);
+        c.scores[i].setAttribute("aria-label", (c.name.value.trim() || ("Player "+(pi+1))) + " " + actName(i) + " score");
+        if (c.halfBtns && c.halfBtns[i]) c.halfBtns[i].setAttribute("aria-label", "Add half a point to " + (c.name.value.trim() || ("Player "+(pi+1))) + " " + actName(i) + " score");
+      });
+    });
+  }
+
+  function standings(){
+    cards.forEach(function(c){
+      c.total = c.scores.reduce(function(sum, i){
+        var n = parseFloat(i.value);
+        return sum + (isNaN(n) ? 0 : n);
+      }, 0);
+    });
+    var order = cards.map(function(c, i){ return i; })
+      .sort(function(x, y){ return cards[y].total - cards[x].total || x - y; });
+    var place = 0, prev = null;
+    order.forEach(function(idx, pos){
+      if (cards[idx].total !== prev) { place = pos + 1; prev = cards[idx].total; }
+      cards[idx].place = place;
+    });
+    return order;
+  }
+
+  function fmt(n){ return (Math.round(n * 100) / 100).toString(); }
+
+  function update(){
+    var order = standings();
+    var anyScore = cards.some(function(c){ return c.total > 0; });
+    cards.forEach(function(c){
+      c.totalNum.textContent = fmt(c.total);
+      c.rank.textContent = anyScore ? String(c.place) : "–";
+      c.rank.className = "rank" + (anyScore && c.place <= 3 ? " r" + c.place : "");
+      c.card.classList.toggle("leader", anyScore && c.place === 1);
+    });
+    /* Podium: 2nd, 1st, 3rd */
+    var medals = ["🥇","🥈","🥉"];
+    var slots = [order[1], order[0], order[2]];
+    podiumEl.innerHTML = "";
+    slots.forEach(function(idx, i){
+      var c = cards[idx];
+      var place = i === 1 ? 1 : (i === 0 ? 2 : 3);
+      var pod = document.createElement("div");
+      pod.className = "pod" + (place === 1 ? " first" : "");
+      var m = document.createElement("div"); m.className = "medal"; m.textContent = medals[place-1];
+      var who = document.createElement("div"); who.className = "who";
+      who.textContent = anyScore ? (c.name.value.trim() || "Player " + (idx+1)) : "—";
+      var pts = document.createElement("div"); pts.className = "pts";
+      pts.textContent = anyScore ? fmt(c.total) + " pts" : "No scores yet";
+      pod.appendChild(m); pod.appendChild(who); pod.appendChild(pts);
+      podiumEl.appendChild(pod);
+    });
+  }
+
+  /* Two-tap confirm resets (no pop-ups, works in any browser) */
+  function armable(id, action){
+    var btn = document.getElementById(id), armed = false, timer = null;
+    var original = btn.textContent;
+    btn.addEventListener("click", function(){
+      if (!armed) {
+        armed = true;
+        btn.classList.add("armed");
+        btn.textContent = "Tap again to confirm";
+        timer = setTimeout(function(){
+          armed = false; btn.classList.remove("armed"); btn.textContent = original;
+        }, 3500);
+        return;
+      }
+      clearTimeout(timer);
+      armed = false; btn.classList.remove("armed"); btn.textContent = original;
+      action();
+    });
+  }
+  armable("resetScores", function(){
+    cards.forEach(function(c){ c.scores.forEach(function(i){ i.value = ""; }); });
+    update();
+    statusEl.textContent = "Scores cleared.";
+  });
+  armable("resetNames", function(){
+    cards.forEach(function(c, i){ c.name.value = "Player " + (i+1); });
+    update();
+    statusEl.textContent = "Names reset.";
+  });
+
+  /* Download a standalone copy of this very page, with current names/scores baked in */
+  document.getElementById("downloadBtn").addEventListener("click", function(){
+    var clone = document.documentElement.cloneNode(true);
+    /* Bake current names/scores into the file so the other phone opens with them */
+    var state = {
+      acts: actInputs.map(function(i){ return i.value; }),
+      players: cards.map(function(c){
+        return { name: c.name.value, scores: c.scores.map(function(i){ return i.value; }) };
+      })
+    };
+    var old = clone.querySelector("#savedState");
+    if (old) old.remove();
+    var tag = document.createElement("script");
+    tag.id = "savedState";
+    tag.type = "application/json";
+    tag.textContent = JSON.stringify(state).replace(/</g, "\\u003c");
+    clone.querySelector("head").appendChild(tag);
+    var status = clone.querySelector("#sendStatus");
+    if (status) status.textContent = "";
+    clone.querySelectorAll(".armed").forEach(function(b){ b.classList.remove("armed"); });
+    var html = "<!doctype html>\n" + clone.outerHTML;
+    var blob = new Blob([html], { type: "text/html" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "bar-olympics-score-sheet.html";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    statusEl.textContent = "Downloaded ✓ Now send “bar-olympics-score-sheet.html” by WhatsApp, email or AirDrop — it opens on any phone, no Muse needed.";
+  });
+
+  /* Copy a plain-text results summary for messaging apps */
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    var order = standings();
+    var medals = {1:"🥇",2:"🥈",3:"🥉"};
+    var lines = ["🏆 Bar Olympics — " + [0,1,2,3,4].map(function(i){ return actName(i); }).join(" · "), ""];
+    order.forEach(function(idx){
+      var c = cards[idx];
+      var per = c.scores.map(function(i){ return i.value === "" ? "0" : i.value; }).join("/");
+      lines.push((medals[c.place] || (c.place + ".")) + " " +
+        (c.name.value.trim() || ("Player " + (idx+1))) +
+        " — " + fmt(c.total) + " pts (" + per + ")");
+    });
+    var text = lines.join("\n");
+    function done(){ statusEl.textContent = "Scores copied ✓ Paste them into WhatsApp or Messages."; }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch(e){ statusEl.textContent = "Copy didn't work here — use Download instead."; }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
+  });
+
+  /* If this copy was downloaded with names/scores baked in, restore them */
+  var saved = document.getElementById("savedState");
+  if (saved) {
+    try {
+      var state = JSON.parse(saved.textContent);
+      if (state.acts) state.acts.forEach(function(v, i){ if (actInputs[i]) actInputs[i].value = v; });
+      if (state.players) state.players.forEach(function(pl, i){
+        if (!cards[i]) return;
+        if (pl.name) cards[i].name.value = pl.name;
+        if (pl.scores) pl.scores.forEach(function(v, s){ if (cards[i].scores[s]) cards[i].scores[s].value = v; });
+      });
+    } catch(e) { /* fall back to a fresh sheet */ }
+  }
+
+  syncLabels();
+  update();
+})();
+</script>
+</body>
+</html>
